@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>WWBOTA → Icom</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+<link rel="apple-touch-icon" href="assets/favicon-32x32.png">
+<!-- Zelfde stylesheet als index.html: kleuren, kopbalk, kaarten en knoppen komen hieruit -->
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  /* Aanvullingen voor onderdelen die index.html niet heeft; gebruikt de variabelen uit assets/style.css */
+  .balk-inner .merk{margin-right:auto}
+  .balk-inner .merk-vlag{margin-left:auto;order:2}
+  .merk-tekst{text-align:left}
+
+  .status{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
+  .readout{font:700 2.1rem/1 var(--mono);letter-spacing:1px;min-width:200px;color:var(--donker);
+    background:var(--geel);border:2px solid var(--donker);border-radius:10px;padding:8px 14px}
+  .readout small{font-size:.9rem;font-weight:600;margin-left:6px;opacity:.7}
+  .chip{padding:3px 12px;border-radius:99px;border:1px solid var(--lijn);font-size:.8rem;color:var(--tekst-zacht);background:#3b3a3a}
+  .chip.on{color:#000000;border-color:#15803d;background:#42e22d}
+  .chip.off{color:#ffffff;border-color:#dc2626;background:#8d100a}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  .knop.big{font-size:1rem;padding:12px 22px}
+  .knop.holding{background:#dc2626;border-color:#dc2626;color:#fff}
+  .knop.holding:hover{background:#b91c1c}
+
+  .bands{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+  .bands::before{content:"Auto-tune op:";font-size:.8rem;color:var(--tekst-zacht);margin-right:4px}
+  .bands .knop{padding:6px 14px;min-width:58px}
+
+  .banner{display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1px solid #dc2626;color:#7f1d1d;font-size:.88rem}
+  .banner.show{display:block}
+  .warnbox{margin-bottom:12px;padding:10px 14px;border-radius:10px;background:#fff7ed;border:1px solid var(--oranje);color:#7c2d12;font-size:.88rem}
+
+  details.inst{border:1px solid var(--lijn);border-radius:10px;background:#fff}
+  details.inst summary{cursor:pointer;padding:10px 14px;font-weight:600;color:var(--tekst-kop)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;padding:6px 14px 14px}
+  .grid label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--tekst-zacht)}
+  .grid label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--tekst);font-size:.88rem}
+  .grid input[type=text],.grid input[type=number]{width:100%;text-align:left}
+  .grid input[type=checkbox]{accent-color:var(--donker)}
+
+  .tablewrap{overflow-x:auto;border:1px solid var(--lijn);border-radius:10px;background:#fff}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th,td{padding:8px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid #e2e8f0}
+  th{background:#f8fafc;color:var(--tekst-kop);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;position:sticky;top:0}
+  tr:last-child td{border-bottom:none}
+  td.info{white-space:normal;min-width:180px;color:var(--tekst-zacht)}
+  td.freq{font:700 .9rem var(--mono);color:var(--tekst-kop);cursor:pointer;user-select:none}
+  td.freq:hover{text-decoration:underline}
+  tr.qrt{opacity:.45}
+  tr.band td:first-child{box-shadow:inset 4px 0 0 var(--geel)}
+  tr.now{background:rgba(248,239,5,.28)}
+  tr.fresh{animation:flash 2.5s ease-out}
+  @keyframes flash{from{background:#bbf7d0}to{background:transparent}}
+  .st{font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:6px}
+  .st.live{background:#dcfce7;color:#15803d}
+  .st.qrt{background:#f1f5f9;color:var(--tekst-zacht)}
+
+  #log{margin-top:14px;font:.78rem/1.5 var(--mono);max-height:170px;overflow:auto;background:#f8fafc;border:1px solid var(--lijn);border-radius:10px;padding:8px 12px;color:var(--tekst-zacht)}
+  #log .ok{color:#15803d} #log .err{color:#dc2626} #log .warn{color:#b45309}
+  @media (prefers-reduced-motion:reduce){tr.fresh{animation:none}}
+  @media (max-width:560px){.readout{font-size:1.6rem;min-width:0}}
+
+  /* ===== Nachtmodus voor de blokken binnen Bediening en Spots (kaarten zelf blijven wit) ===== */
+  #werk, #spots{
+    --n-bg:#23231f; --n-bg2:#2d2d28; --n-lijn:#45453d; --n-frame:#6f7f99; --n-tekst:#ecece4; --n-zacht:#b4b4a8;
+  }
+  #werk .knop{background:var(--n-bg2);color:var(--n-tekst);border-color:var(--n-frame)}
+  #werk .knop:hover{background:#3a3a34}
+  #werk .knop.donker{background:var(--geel);color:var(--donker-diep);border-color:var(--geel)}
+  #werk .knop.donker:hover{background:var(--geel-donker);box-shadow:0 5px 15px rgba(0,0,0,.25)}
+  #werk .knop.holding{background:#dc2626;border-color:#dc2626;color:#fff}
+  #werk .knop.holding:hover{background:#b91c1c}
+
+  #werk details.inst{background:var(--n-bg);border-color:var(--n-frame)}
+  #werk details.inst summary{color:var(--geel)}
+  #werk .grid label{color:var(--n-zacht)}
+  #werk .grid label.chk{color:var(--n-tekst)}
+  #werk .grid input[type=text],#werk .grid input[type=number],#werk .grid select{
+    background:var(--n-bg2);color:var(--n-tekst);border-color:var(--n-frame)}
+  #werk .grid input[type=checkbox]{accent-color:var(--geel)}
+
+  #werk .banner{background:#3b1517;border-color:#ef4444;color:#fecaca}
+  #werk .warnbox{background:#3a2410;border-color:var(--oranje);color:#fed7aa}
+
+  #spots .tablewrap{background:var(--n-bg);border-color:var(--n-frame)}
+  #spots th{background:var(--n-bg2);color:var(--n-tekst)}
+  #spots th,#spots td{border-bottom-color:var(--n-lijn)}
+  #spots td{color:var(--n-tekst)}
+  #spots td.info{color:var(--n-zacht)}
+  #spots td.freq{color:var(--geel)}
+  #spots td.hint{color:var(--n-zacht)}
+  #spots tr.now{background:rgba(248,239,5,.16)}
+  #spots tr.qrt{opacity:.55}
+  #spots .st.live{background:#14532d;color:#86efac}
+  #spots .st.qrt{background:#3a3a34;color:var(--n-zacht)}
+  @keyframes flash{from{background:rgba(74,222,128,.35)}to{background:transparent}}
+
+  #spots #log{background:var(--n-bg);border-color:var(--n-frame);color:var(--n-zacht)}
+  #spots #log .ok{color:#86efac} #spots #log .err{color:#fca5a5} #spots #log .warn{color:#fcd34d}
+
+  #werk :focus-visible,#spots :focus-visible{outline-color:var(--geel)}
+
+  /* ===== Kaarten Bediening en Spots: donker grijsblauw in plaats van wit ===== */
+  #status, #werk, #spots{background:#3f4f69;-webkit-backdrop-filter:none;backdrop-filter:none}
+  #werk h3, #spots h3{color:#f1f5f9}
+  #werk .hint, #spots .hint{color:#cbd5e1}
+  #werk .bands::before{color:#cbd5e1}
+  #werk{--n-frame:#7f90ab}
+  #spots{--n-frame:#7f90ab}
+
+  /* ===== Bediening oranje zolang auto-tune gepauzeerd is ===== */
+  #werk{transition:background .25s ease}
+  #werk.gepauzeerd{background:var(--oranje);--n-frame:#fed7aa}
+  #werk.gepauzeerd h3{color:var(--donker)}
+  #werk.gepauzeerd .bands::before{color:var(--donker)}
+  #werk.gepauzeerd .knop.holding{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+
+  /* ===== Voettekst: eigen donkerblauwe kleur ===== */
+  .voet{background:#1b2a4a;color:#dbe4f3;border:1px solid #3d5380}
+</style>
+</head>
+<body>
+
+<!-- ============================ Kopbalk ============================ -->
+<header class="balk">
+  <div class="balk-inner">
+    <a class="merk" href="#werk" aria-label="WWBOTA naar Icom">
+      <span class="merk-tekst">
+        <strong>WWBOTA → Icom</strong>
+        <small>Bunker-spots automatisch op de radio (via RS-BA1)</small>
+      </span>
+    </a>
+    <span class="merk-vlag"><img src="assets/vlag.jpg" alt="Plusscouts PA3EFR/J — vlag van de groep"></span>
+  </div>
+</header>
+
+<main class="hoofd">
+
+  <section class="kaart" id="status">
+    <div class="status">
+      <div class="readout" id="rig">—<small>kHz</small></div>
+      <span class="chip off" id="chipRig">radio niet verbonden</span>
+      <span class="chip" id="chipSpots">spots: —</span>
+      <span class="chip" id="chipAuto">auto-tune: aan</span>
+      <span class="chip on" id="chipAlarm">alarm: aan</span>
+    </div>
+  </section>
+
+  <section class="kaart" id="werk">
+    <h3>Bediening</h3>
+
+    <div class="warnbox" id="noSerial" style="display:none">
+      Deze browser ondersteunt Web Serial niet. Open deze pagina in Chrome of Edge (desktop).
+    </div>
+
+    <div class="warnbox">
+      Zorg dat RS-BA1 (Remote Utility) met de radio verbonden is en dat de virtuele COM-poort (waarschijnlijk COM9) niet door een ander programma gebruikt wordt. Kies COM9 straks in het venster van de browser.
+    </div>
+
+    <div class="controls">
+      <button id="btnConn" class="knop donker big">Verbind radio</button>
+      <button id="btnHold" class="knop big" disabled>Ik roep nu: pauzeer auto-tune</button>
+      <button id="btnAuto" class="knop">Auto-tune uitzetten</button>
+      <button id="btnAlarm" class="knop">Alarm uitzetten</button>
+    </div>
+    <div class="bands" id="bands" role="group" aria-label="Banden voor auto-tune"></div>
+    <div class="banner" id="banner">Auto-tune is gepauzeerd. Nieuwe spots worden getoond, maar de radio blijft staan waar hij staat. Klik op “Klaar: hervat auto-tune” als je klaar bent.</div>
+
+    <details class="inst" id="settings">
+      <summary>Instellingen</summary>
+      <div class="grid">
+        <label>Radio-model (CI-V-adres)
+          <select id="addr">
+            <option value="auto">Automatisch zoeken</option>
+            <option value="94">IC-7300 (94h)</option>
+            <option value="98">IC-7610 (98h)</option>
+            <option value="88">IC-7100 (88h)</option>
+            <option value="7A">IC-7600 (7Ah)</option>
+            <option value="74">IC-7700 (74h)</option>
+            <option value="6A">IC-7800 (6Ah)</option>
+            <option value="8E">IC-7850 / IC-7851 (8Eh)</option>
+            <option value="80">IC-7410 (80h)</option>
+            <option value="76">IC-7200 (76h)</option>
+            <option value="70">IC-7000 (70h)</option>
+            <option value="7C">IC-9100 (7Ch)</option>
+            <option value="A2">IC-9700 (A2h)</option>
+            <option value="A4">IC-705 (A4h)</option>
+          </select>
+        </label>
+        <label>Adres van deze pc (hex, meestal E0)<input id="ctrl" type="text" value="E0" maxlength="2"></label>
+        <label>Baudrate virtuele poort
+          <select id="baud"><option>4800</option><option>9600</option><option selected>19200</option><option>38400</option><option>57600</option><option>115200</option></select>
+        </label>
+        <label>Stopbits
+          <select id="stop"><option value="1">1</option><option value="2">2</option></select>
+        </label>
+        <label>Alleen auto-tune op modus
+          <select id="modeFilter"><option value="">alle</option><option>SSB</option><option>CW</option><option>FT8</option><option>FT4</option></select>
+        </label>
+        <label>Spots ophalen elke (seconden, min. 10)<input id="interval" type="number" min="10" value="60"></label>
+        <label style="grid-column:1/-1">API-adres spots<input id="url" type="text" value="https://api.wwbota.net/spots/?age=1"></label>
+        <label class="chk"><input id="onlyLive" type="checkbox" checked> QRT-spots negeren</label>
+        <label class="chk"><input id="only40" type="checkbox"> Tabel alleen met spots op de aangezette banden</label>
+        <label class="chk"><input id="setMode" type="checkbox"> Ook de modus op de radio instellen (SSB → LSB onder 10 MHz, anders USB; CW; FM; FT8/FT4 → USB met data-modus)</label>
+      </div>
+    </details>
+  </section>
+
+  <section class="kaart" id="spots">
+    <h3>Spots</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Status</th><th>Callsign</th><th>Modus</th><th>Frequentie (kHz)</th><th>Bunker</th><th>Info</th><th>UTC</th><th>Door</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="8" class="hint">Spots worden opgehaald…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="hint">Dubbelklik op een frequentie om de radio direct af te stemmen (werkt ook tijdens pauze).</p>
+
+    <div id="log" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<footer class="voet">
+  <p>WWBOTA → Icom — één pagina, geen installatie. Naar het idee van Erwin - PA3EFR (Dec 2026).</p>
+</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CFG_IDS = ["addr","ctrl","baud","stop","modeFilter","interval","url","onlyLive","only40","setMode"];
+
+/* Bandgrenzen in kHz (IARU Regio 1 / Nederland) */
+const BANDS = [
+  {id:"80m", lo:3500,  hi:3800},
+  {id:"60m", lo:5351,  hi:5367},
+  {id:"40m", lo:7000,  hi:7200},
+  {id:"20m", lo:14000, hi:14350},
+  {id:"15m", lo:21000, hi:21450},
+  {id:"10m", lo:28000, hi:29700},
+  {id:"6m",  lo:50000, hi:52000}
+];
+const bandOf = mhz => { const k = mhz*1000; return BANDS.find(b => k >= b.lo && k <= b.hi) || null; };
+
+const S = {
+  port:null, writer:null, reader:null, closing:false,
+  rx:[], waiters:[], chain:Promise.resolve(),
+  rigHz:null, rigTimer:null, learned:null,
+  paused:false, auto:true, alarm:true, audio:null,
+  bands:{"80m":false,"60m":false,"40m":true,"20m":false,"15m":false,"10m":false,"6m":false},
+  seen:new Set(), first:true, spots:[], freshIds:new Set(), spotTimer:null
+};
+
+/* ---------- hulpfuncties ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const khz = hz => (hz/1000).toFixed(1);
+const hex = n => n.toString(16).toUpperCase().padStart(2, "0");
+
+function log(msg, cls=""){
+  const el = $("log");
+  const t = new Date().toISOString().substr(11,8);
+  const d = document.createElement("div");
+  if(cls) d.className = cls;
+  d.textContent = `${t}  ${msg}`;
+  el.appendChild(d);
+  while(el.children.length > 80) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+function loadCfg(){
+  try{
+    const c = JSON.parse(localStorage.getItem("wwbotaIcom") || "{}");
+    for(const id of CFG_IDS){
+      if(!(id in c)) continue;
+      const el = $(id);
+      if(el.type === "checkbox") el.checked = c[id]; else el.value = c[id];
+    }
+  }catch(e){}
+}
+function saveCfg(){
+  try{
+    const c = {};
+    for(const id of CFG_IDS){ const el=$(id); c[id] = el.type==="checkbox" ? el.checked : el.value; }
+    localStorage.setItem("wwbotaIcom", JSON.stringify(c));
+  }catch(e){}
+}
+
+/* ---------- CI-V: adressen en BCD ---------- */
+function ctrlAddr(){
+  const v = parseInt($("ctrl").value, 16);
+  return (v >= 1 && v <= 0xDF) || (v >= 0xE0 && v <= 0xEF) ? v : 0xE0;
+}
+/* Bekend adres van de radio: handmatig gekozen, of automatisch geleerd; anders null */
+function rigAddr(){
+  const sel = $("addr").value;
+  return sel === "auto" ? S.learned : parseInt(sel, 16);
+}
+/* Frequentie: 5 bytes BCD, laagste cijfers eerst */
+function hzToBcd(hz){
+  const out = [];
+  for(let i = 0; i < 5; i++){
+    const lo = hz % 10; hz = Math.floor(hz / 10);
+    const hi = hz % 10; hz = Math.floor(hz / 10);
+    out.push((hi << 4) | lo);
+  }
+  return out;
+}
+function bcdToHz(b){
+  let hz = 0, mul = 1;
+  for(let i = 0; i < 5; i++){
+    hz += (b[i] & 0x0F) * mul; mul *= 10;
+    hz += (b[i] >> 4) * mul;   mul *= 10;
+  }
+  return hz;
+}
+
+/* ---------- seriële verbinding ---------- */
+function handleFrame(f){
+  const me = ctrlAddr();
+  if(f.from === me) return;                       // echo van ons eigen commando
+  if(f.to !== me && f.to !== 0x00) return;        // niet voor ons
+  const known = rigAddr();
+  if(known !== null && f.from !== known) return;  // andere apparaten op de bus
+  if(known === null && $("addr").value === "auto"){
+    S.learned = f.from;
+    log(`Radio gevonden op CI-V-adres ${hex(f.from)}h`, "ok");
+  }
+  const i = S.waiters.findIndex(w => w.match(f));
+  if(i >= 0){
+    const [w] = S.waiters.splice(i, 1);
+    clearTimeout(w.t);
+    w.res(f);
+    return;
+  }
+  /* Ongevraagd bericht: frequentie-update van de radio zelf (transceive) */
+  if((f.cmd === 0x00 || f.cmd === 0x03) && f.data.length >= 5){
+    const hz = bcdToHz(f.data);
+    if(hz > 0) showRig(hz);
+  }
+}
+
+function parseRx(){
+  const b = S.rx;
+  while(true){
+    let s = -1;
+    for(let i = 0; i + 1 < b.length; i++) if(b[i] === 0xFE && b[i+1] === 0xFE){ s = i; break; }
+    if(s < 0){ if(b.length > 1) b.splice(0, b.length - 1); return; }
+    if(s > 0) b.splice(0, s);
+    while(b.length > 2 && b[2] === 0xFE) b.shift();      // extra FE-bytes overslaan
+    const e = b.indexOf(0xFD, 2);
+    if(e < 0) return;
+    const fr = b.splice(0, e + 1);
+    if(fr.length >= 5) handleFrame({to:fr[2], from:fr[3], cmd:fr[4], data:fr.slice(5, -1)});
+  }
+}
+
+async function readLoop(){
+  try{
+    while(S.port && S.port.readable && !S.closing){
+      S.reader = S.port.readable.getReader();
+      try{
+        while(true){
+          const {value, done} = await S.reader.read();
+          if(done) break;
+          for(const x of value) S.rx.push(x);
+          parseRx();
+        }
+      } finally { S.reader.releaseLock(); }
+    }
+  }catch(e){
+    if(!S.closing){ log("Seriële fout: " + e.message, "err"); disconnect(); }
+  }
+}
+
+/* Stuur een CI-V-commando (cmd + data). match(frame) bepaalt welk antwoord erbij hoort. */
+function cat(bytes, match=null, timeout=1000){
+  const run = async () => {
+    if(!S.writer) throw new Error("radio niet verbonden");
+    let p = null;
+    if(match){
+      p = new Promise(res => {
+        const w = {match, res};
+        w.t = setTimeout(() => { S.waiters = S.waiters.filter(x => x !== w); res(null); }, timeout);
+        S.waiters.push(w);
+      });
+    }
+    const to = rigAddr() ?? 0x00;
+    await S.writer.write(new Uint8Array([0xFE, 0xFE, to, ctrlAddr(), ...bytes, 0xFD]));
+    return p;
+  };
+  const r = S.chain.then(run);
+  S.chain = r.catch(() => {});
+  return r;
+}
+const isAck = f => f.cmd === 0xFB || f.cmd === 0xFA;
+
+async function readFreq(){
+  const f = await cat([0x03], x => x.cmd === 0x03 && x.data.length >= 5);
+  return f ? bcdToHz(f.data) : null;
+}
+
+async function connect(){
+  saveCfg();
+  try{
+    S.port = await navigator.serial.requestPort();
+    await S.port.open({
+      baudRate: parseInt($("baud").value, 10), dataBits:8,
+      stopBits: parseInt($("stop").value, 10), parity:"none", flowControl:"none"
+    });
+  }catch(e){
+    log("Verbinden mislukt: " + e.message, "err");
+    S.port = null; return;
+  }
+  S.closing = false;
+  S.rx = []; S.learned = null;
+  S.writer = S.port.writable.getWriter();
+  readLoop();
+  setRigUi(true);
+  log("Seriële poort geopend, ik vraag de frequentie op…");
+  pollRig();
+}
+
+async function disconnect(){
+  S.closing = true;
+  clearTimeout(S.rigTimer);
+  try{ await S.reader?.cancel(); }catch(e){}
+  try{ S.writer?.releaseLock(); }catch(e){}
+  try{ await S.port?.close(); }catch(e){}
+  S.port = null; S.writer = null; S.rigHz = null;
+  S.waiters.forEach(w => { clearTimeout(w.t); w.res(null); }); S.waiters = [];
+  setRigUi(false);
+  log("Radio losgekoppeld.", "warn");
+}
+
+function showRig(hz){
+  S.rigHz = hz;
+  $("rig").innerHTML = khz(hz) + "<small>kHz</small>";
+  $("chipRig").textContent = "radio verbonden";
+  $("chipRig").className = "chip on";
+}
+
+async function pollRig(){
+  if(!S.writer) return;
+  try{
+    const hz = await readFreq();
+    if(hz !== null){
+      if(S.rigHz === null) log("Radio antwoordt: " + khz(hz) + " kHz", "ok");
+      showRig(hz);
+    } else {
+      S.rigHz = null;
+      $("rig").innerHTML = "—<small>kHz</small>";
+      $("chipRig").textContent = "poort open, radio antwoordt niet (RS-BA1 verbonden? adres/baud?)";
+      $("chipRig").className = "chip off";
+    }
+    renderRows();
+  }catch(e){}
+  S.rigTimer = setTimeout(pollRig, 1000);
+}
+
+/* Modus-codes CI-V: 00 LSB, 01 USB, 03 CW, 05 FM. Digitaal = USB + data-modus. */
+function modeInfo(spot, hz){
+  const m = (spot.mode || "").toUpperCase();
+  if(m === "SSB") return {code:hz < 10e6 ? 0x00 : 0x01, data:false};
+  if(m === "CW")  return {code:0x03, data:false};
+  if(m === "FM")  return {code:0x05, data:false};
+  if(["FT8","FT4","MFSK","RTTY","PSK","DIGI","DATA"].includes(m)) return {code:0x01, data:true};
+  return null;
+}
+
+async function tune(spot, reason){
+  if(!S.writer){ log("Niet afgestemd: radio is niet verbonden.", "warn"); return false; }
+  const hz = Math.round(spot.mhz * 1e6);
+  try{
+    const tx = await cat([0x1C, 0x00], x => x.cmd === 0x1C || x.cmd === 0xFA, 600);
+    if(tx && tx.cmd === 0x1C && tx.data[1] === 0x01){ log("Radio zendt, afstemmen overgeslagen.", "warn"); return false; }
+
+    const rep = await cat([0x05, ...hzToBcd(hz)], isAck, 600);
+    const ng = rep && rep.cmd === 0xFA;
+    log(`Verstuurd: frequentie ${khz(hz)} kHz` + (ng ? "  → radio antwoordt NG (geweigerd)" : (rep ? "" : "  → geen bevestiging")), ng ? "err" : "");
+
+    if($("setMode").checked){
+      const mi = modeInfo(spot, hz);
+      if(mi){
+        await cat([0x06, mi.code], isAck, 600);
+        /* Data-modus (USB-D) aan of uit; oudere modellen antwoorden NG, dat is niet erg */
+        await cat(mi.data ? [0x1A, 0x06, 0x01, 0x01] : [0x1A, 0x06, 0x00], isAck, 600);
+      }
+    }
+    await sleep(150);
+    const got = await readFreq();
+    if(got !== null) showRig(got);
+    const okTune = got !== null && Math.abs(got - hz) < 50;
+    log(`${okTune ? "Afgestemd" : "Commando gestuurd"}: ${spot.call} op ${khz(hz)} kHz ${spot.mode} (${reason})`, okTune ? "ok" : "warn");
+    renderRows();
+    return okTune;
+  }catch(e){
+    log("Afstemmen mislukt: " + e.message, "err");
+    return false;
+  }
+}
+
+/* ---------- spots ophalen ---------- */
+function norm(s){
+  const call = s.call || s.callsign || s.activator || "";
+  let f = parseFloat(s.freq ?? s.frequency);
+  let mhz = f;
+  if(f >= 1e6) mhz = f / 1e6; else if(f >= 1000) mhz = f / 1000;     // Hz of kHz naar MHz
+  let refs = s.references || s.reference || s.refs || "";
+  if(Array.isArray(refs)) refs = refs.map(r => typeof r === "string" ? r : (r.reference || r.ref || "")).filter(Boolean).join(", ");
+  const type = String(s.type || s.status || "");
+  let tStr = String(s.time || s.timestamp || s.spot_time || "");
+  if(tStr && !/[zZ]|[+-]\d\d:?\d\d$/.test(tStr)) tStr = tStr.replace(" ", "T") + "Z";
+  const ts = Date.parse(tStr);
+  return {
+    call: String(call).toUpperCase(), mhz, mode: String(s.mode || "").toUpperCase(),
+    qrt: /qrt/i.test(type), refs, info: s.comment || s.info || "", by: s.spotter || s.by || "",
+    ts: isNaN(ts) ? 0 : ts,
+    id: [call, s.freq ?? s.frequency, s.time || s.timestamp || "", type].join("|")
+  };
+}
+
+async function fetchSpots(){
+  const u = $("url").value.trim();
+  const urls = [u];
+  if(/wwbota\.net/.test(u)) urls.push(u.replace("wwbota.net", "wwbota.org"));
+  let last;
+  for(const url of urls){
+    try{
+      const r = await fetch(url, {cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      return Array.isArray(j) ? j : (j.spots || []);
+    }catch(e){ last = e; }
+  }
+  throw last;
+}
+
+function eligible(s){
+  if($("onlyLive").checked && s.qrt) return false;
+  const b = bandOf(s.mhz);
+  if(!b || !S.bands[b.id]) return false;
+  const mf = $("modeFilter").value;
+  if(mf && s.mode !== mf) return false;
+  return true;
+}
+
+async function refreshSpots(){
+  clearTimeout(S.spotTimer);
+  try{
+    const list = await fetchSpots();
+    const spots = list.map(norm).filter(s => s.call && s.mhz > 0).sort((a,b) => b.ts - a.ts);
+    S.spots = spots;
+    const fresh = spots.filter(s => !S.seen.has(s.id));
+    fresh.forEach(s => S.seen.add(s.id));
+    $("chipSpots").textContent = `spots: ${spots.length}`;
+
+    if(S.first){
+      S.first = false;               // eerste lading: alleen tonen, nooit afstemmen
+      S.freshIds = new Set();
+      log(`${spots.length} spots geladen.`);
+    } else if(fresh.length){
+      S.freshIds = new Set(fresh.map(s => s.id));
+      const cands = fresh.filter(eligible);
+      if(cands.length){
+        const s = cands[0];
+        if(S.paused)       log(`Nieuwe spot ${s.call} op ${khz(s.mhz*1e6)} kHz genegeerd (pauze).`, "warn");
+        else if(!S.auto)   log(`Nieuwe spot ${s.call} op ${khz(s.mhz*1e6)} kHz genegeerd (auto-tune uit).`, "warn");
+        else if(S.rigHz !== null && Math.abs(S.rigHz - s.mhz*1e6) < 100) { /* staat al goed */ }
+        else { if(S.writer) beep(); tune(s, "nieuwe spot"); }
+      }
+    } else {
+      S.freshIds = new Set();
+    }
+    renderRows();
+  }catch(e){
+    log("Spots ophalen mislukt: " + e.message, "err");
+  }
+  const sec = Math.max(10, +$("interval").value || 60);
+  S.spotTimer = setTimeout(refreshSpots, sec * 1000);
+}
+
+/* ---------- weergave ---------- */
+function renderRows(){
+  const tb = $("rows");
+  const active = s => { const b = bandOf(s.mhz); return !!(b && S.bands[b.id]); };
+  const only = $("only40").checked;
+  const shown = S.spots.map((s,i) => [s,i]).filter(([s]) => !only || active(s));
+  if(!shown.length){
+    tb.innerHTML = `<tr><td colspan="8" class="hint">Geen spots om te tonen.</td></tr>`;
+    return;
+  }
+  tb.innerHTML = shown.map(([s,i]) => {
+    const hz = s.mhz * 1e6;
+    const inBand = active(s);
+    const now = S.rigHz !== null && Math.abs(S.rigHz - hz) < 500;
+    const cls = [s.qrt ? "qrt" : "", inBand ? "band" : "", now ? "now" : "", S.freshIds.has(s.id) ? "fresh" : ""].join(" ");
+    const utc = s.ts ? new Date(s.ts).toISOString().substr(11,5) : "";
+    return `<tr class="${cls}">
+      <td><span class="st ${s.qrt ? "qrt" : "live"}">${s.qrt ? "QRT" : "Live"}</span></td>
+      <td><strong>${esc(s.call)}</strong></td>
+      <td>${esc(s.mode)}</td>
+      <td class="freq" data-i="${i}" title="Dubbelklik om de radio af te stemmen">${khz(hz)}</td>
+      <td>${esc(s.refs)}</td>
+      <td class="info">${esc(s.info)}</td>
+      <td>${utc}</td>
+      <td>${esc(s.by)}</td></tr>`;
+  }).join("");
+}
+
+function setRigUi(on){
+  $("btnConn").textContent = on ? "Verbreek verbinding" : "Verbind radio";
+  $("btnHold").disabled = !on;
+  if(!on){
+    $("rig").innerHTML = "—<small>kHz</small>";
+    $("chipRig").textContent = "radio niet verbonden";
+    $("chipRig").className = "chip off";
+  }
+}
+
+function setPaused(p){
+  S.paused = p;
+  $("btnHold").textContent = p ? "Klaar: hervat auto-tune" : "Ik roep nu: pauzeer auto-tune";
+  $("btnHold").classList.toggle("holding", p);
+  $("banner").classList.toggle("show", p);
+  $("werk").classList.toggle("gepauzeerd", p);
+  log(p ? "Auto-tune gepauzeerd, radio blijft staan." : "Auto-tune hervat, ik kijk weer naar nieuwe spots.", p ? "warn" : "ok");
+}
+
+function setAuto(a){
+  S.auto = a;
+  $("btnAuto").textContent = a ? "Auto-tune uitzetten" : "Auto-tune aanzetten";
+  $("chipAuto").textContent = "auto-tune: " + (a ? "aan" : "uit");
+  $("chipAuto").className = "chip" + (a ? " on" : "");
+}
+
+/* ---------- banden ---------- */
+function saveBands(){ try{ localStorage.setItem("wwbotaBands", JSON.stringify(S.bands)); }catch(e){} }
+function loadBands(){
+  try{
+    const b = JSON.parse(localStorage.getItem("wwbotaBands") || "null");
+    if(b) for(const k of Object.keys(S.bands)) if(k in b) S.bands[k] = !!b[k];
+  }catch(e){}
+}
+function buildBands(){
+  const box = $("bands");
+  box.innerHTML = "";
+  BANDS.forEach(b => {
+    const btn = document.createElement("button");
+    btn.textContent = b.id;
+    btn.className = "knop" + (S.bands[b.id] ? " donker" : "");
+    btn.setAttribute("aria-pressed", S.bands[b.id]);
+    btn.title = `${b.lo}-${b.hi} kHz`;
+    btn.addEventListener("click", () => {
+      S.bands[b.id] = !S.bands[b.id];
+      btn.classList.toggle("donker", S.bands[b.id]);
+      btn.setAttribute("aria-pressed", S.bands[b.id]);
+      saveBands(); renderRows();
+      log(`Auto-tune ${b.id}: ${S.bands[b.id] ? "aan" : "uit"}`);
+    });
+    box.appendChild(btn);
+  });
+}
+
+/* ---------- alarm ---------- */
+function unlockAudio(){
+  try{
+    if(!S.audio) S.audio = new (window.AudioContext || window.webkitAudioContext)();
+    if(S.audio.state === "suspended") S.audio.resume();
+  }catch(e){}
+}
+function beep(){
+  if(!S.alarm) return;
+  unlockAudio();
+  const ctx = S.audio;
+  if(!ctx) return;
+  /* Majeurtoonladder over 2 octaven (C5 → C7): van boven naar beneden en weer omhoog, samen 2 seconden. */
+  const TOTAAL = 2.0;
+  const graden = [0,2,4,5,7,9,11,12,14,16,17,19,21,23,24];
+  const laag = 523.25;                                   // C5
+  const omlaag = graden.slice().reverse();               // 24 … 0
+  const omhoog = graden.slice(1);                        // 2 … 24
+  const noten = omlaag.concat(omhoog);                   // 29 noten
+  const dur = TOTAAL / noten.length;
+  const t0 = ctx.currentTime + 0.03;
+
+  /* Zo hard mogelijk: blokgolf op vol niveau, met limiter zodat het niet vervormt tot ruis. */
+  const master = ctx.createGain();
+  master.gain.value = 1.0;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -3; comp.knee.value = 0; comp.ratio.value = 20;
+  comp.attack.value = 0.001; comp.release.value = 0.05;
+  master.connect(comp).connect(ctx.destination);
+
+  noten.forEach((g, i) => {
+    const t = t0 + i * dur;
+    const f = laag * Math.pow(2, g / 12);
+    const o = ctx.createOscillator(), env = ctx.createGain();
+    o.type = "square"; o.frequency.value = f;
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(1.0, t + 0.004);
+    env.gain.setValueAtTime(1.0, t + dur - 0.008);
+    env.gain.linearRampToValueAtTime(0.0001, t + dur);
+    o.connect(env).connect(master);
+    o.start(t); o.stop(t + dur + 0.005);
+  });
+}
+function updateAlarmChip(){
+  const c = $("chipAlarm");
+  c.textContent = "alarm: " + (S.alarm ? "aan" : "uit");
+  c.className = "chip" + (S.alarm ? " on" : "");
+}
+function setAlarm(on){
+  S.alarm = on;
+  updateAlarmChip();
+  $("btnAlarm").textContent = on ? "Alarm uitzetten" : "Alarm aanzetten";
+  try{ localStorage.setItem("wwbotaAlarm", on ? "1" : "0"); }catch(e){}
+  if(on){ unlockAudio(); beep(); }
+}
+
+/* ---------- events ---------- */
+$("btnAlarm").addEventListener("click", () => setAlarm(!S.alarm));
+document.addEventListener("click", unlockAudio, {once:true});
+$("btnConn").addEventListener("click", () => S.port ? disconnect() : connect());
+$("btnHold").addEventListener("click", () => setPaused(!S.paused));
+$("btnAuto").addEventListener("click", () => setAuto(!S.auto));
+$("rows").addEventListener("dblclick", e => {
+  const td = e.target.closest("td.freq");
+  if(!td) return;
+  const s = S.spots[+td.dataset.i];
+  if(s) tune(s, "handmatig");
+});
+CFG_IDS.forEach(id => $(id).addEventListener("change", () => {
+  if(id === "addr") S.learned = null;
+  saveCfg(); renderRows();
+}));
+
+if(!("serial" in navigator)){ $("noSerial").style.display = "block"; $("btnConn").disabled = true; }
+loadCfg();
+loadBands();
+buildBands();
+try{ S.alarm = localStorage.getItem("wwbotaAlarm") !== "0"; }catch(e){}
+$("btnAlarm").textContent = S.alarm ? "Alarm uitzetten" : "Alarm aanzetten";
+updateAlarmChip();
+setAuto(true);
+refreshSpots();
+log("Pagina gestart. Verbind eerst de radio; de eerste spotlading stemt nooit af.");
+</script>
+</body>
+</html>
