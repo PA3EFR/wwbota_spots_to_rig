@@ -1,4 +1,4 @@
-# WWBOTA → FTDX1200
+# WWBOTA → FTDX1200 or ICOM rig
 
 A browser-based tool that retrieves active WWBOTA bunker spots and can automatically tune a connected Yaesu FTDX1200 to a new spot.
 
