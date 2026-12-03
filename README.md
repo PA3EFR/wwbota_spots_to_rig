@@ -296,8 +296,8 @@ Find the bunker in the spot table and double-click its frequency. Always check t
 | Log | Display | View messages, warnings, and errors. |
 
 
-## The website comes in four different languages, selectable by button
-
 ## Quick summary
 
 Connect the radio first, select the bands you want to follow, optionally apply a mode filter, and use **“I’m calling now”** whenever you are actively operating. Use **“Turn auto-tune off”** if you want to remain fully manual.
+
+## The script (html page) comes in four different languages, selectable by button
