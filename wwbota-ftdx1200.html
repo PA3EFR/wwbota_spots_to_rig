@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>WWBOTA → FTDX1200</title>
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+<!-- Gele tabkleur: theme-color kleurt de tabbalk (Safari, Chrome op Android); het gele icoontje is zichtbaar in elke browser -->
+<meta name="theme-color" content="#f8ef05">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f8ef05'/%3E%3Ctext x='32' y='47' font-family='Arial,sans-serif' font-size='44' font-weight='700' text-anchor='middle' fill='%231b2a4a'%3EW%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="assets/favicon-32x32.png">
 <!-- Zelfde stylesheet als index.html: kleuren, kopbalk, kaarten en knoppen komen hieruit -->
 <link rel="stylesheet" href="assets/style.css">
@@ -138,6 +139,16 @@
   .bands{justify-content:center}
   .banner{text-align:center}
 
+  /* ===== Volumeknop en regelaar voor het alarm ===== */
+  .volwrap{position:relative;display:inline-flex}
+  .knop.vol{padding:6px 12px;display:inline-flex;align-items:center;justify-content:center}
+  .volpanel{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:20;
+    display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;
+    background:#23231f;border:1px solid #7f90ab;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#ecece4}
+  .volpanel[hidden]{display:none}
+  .volpanel input[type=range]{width:160px;accent-color:var(--geel);cursor:pointer}
+  .volpanel output{min-width:3.2em;text-align:right;font:600 .85rem var(--mono)}
+
   /* ===== Voettekst: eigen donkerblauwe kleur ===== */
   .voet{background:#1b2a4a;color:#dbe4f3;border:1px solid #3d5380}
 </style>
@@ -182,6 +193,19 @@
       <button id="btnHold" class="knop big" disabled>Ik roep nu: pauzeer auto-tune</button>
       <button id="btnAuto" class="knop">Auto-tune uitzetten</button>
       <button id="btnAlarm" class="knop">Alarm uitzetten</button>
+      <span class="volwrap">
+        <button id="btnVol" class="knop vol" type="button" aria-label="Alarmvolume" aria-expanded="false" aria-controls="volPanel" title="Alarmvolume">
+          <svg id="volIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor"/>
+            <path id="volWaves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>
+            <path id="volMute" d="M16 9l6 6M22 9l-6 6" style="display:none"/>
+          </svg>
+        </button>
+        <div id="volPanel" class="volpanel" role="group" aria-label="Alarmvolume" hidden>
+          <input id="vol" type="range" min="0" max="100" step="1" value="100" aria-label="Volume alarm">
+          <output id="volVal">100%</output>
+        </div>
+      </span>
     </div>
     <div class="bands" id="bands" role="group" aria-label="Banden voor auto-tune"></div>
     <div class="banner" id="banner">Auto-tune is gepauzeerd. Nieuwe spots worden getoond, maar de radio blijft staan waar hij staat. Klik op “Klaar: hervat auto-tune” als je klaar bent.</div>
@@ -251,7 +275,7 @@ const S = {
   port:null, writer:null, reader:null, closing:false,
   rx:"", waiters:[], chain:Promise.resolve(),
   rigHz:null, rigTimer:null,
-  paused:false, auto:true, alarm:true, audio:null,
+  paused:false, auto:true, alarm:true, vol:1, audio:null,
   bands:{"80m":false,"60m":false,"40m":true,"20m":false,"15m":false,"10m":false,"6m":false},
   seen:new Set(), first:true, spots:[], freshIds:new Set(), spotTimer:null
 };
@@ -609,8 +633,8 @@ function unlockAudio(){
     if(S.audio.state === "suspended") S.audio.resume();
   }catch(e){}
 }
-function beep(){
-  if(!S.alarm) return;
+function beep(force){
+  if(!S.alarm && !force) return;
   unlockAudio();
   const ctx = S.audio;
   if(!ctx) return;
@@ -626,7 +650,7 @@ function beep(){
 
   /* Zo hard mogelijk: blokgolf op vol niveau, met limiter zodat het niet vervormt tot ruis. */
   const master = ctx.createGain();
-  master.gain.value = 1.0;
+  master.gain.value = Math.pow(S.vol, 2);                // kwadratisch: voelt gelijkmatiger bij het schuiven
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -3; comp.knee.value = 0; comp.ratio.value = 20;
   comp.attack.value = 0.001; comp.release.value = 0.05;
@@ -645,6 +669,29 @@ function beep(){
     o.start(t); o.stop(t + dur + 0.005);
   });
 }
+/* ---------- alarmvolume ---------- */
+function setVolUi(){
+  const pct = Math.round(S.vol * 100);
+  $("vol").value = pct;
+  $("volVal").textContent = pct + "%";
+  $("volMute").style.display = pct === 0 ? "" : "none";
+  $("volWaves").style.display = pct === 0 ? "none" : "";
+}
+function setVolPanel(open){
+  $("volPanel").hidden = !open;
+  $("btnVol").setAttribute("aria-expanded", open);
+}
+$("btnVol").addEventListener("click", e => { e.stopPropagation(); setVolPanel($("volPanel").hidden); });
+$("volPanel").addEventListener("click", e => e.stopPropagation());
+document.addEventListener("click", () => setVolPanel(false));
+document.addEventListener("keydown", e => { if(e.key === "Escape") setVolPanel(false); });
+$("vol").addEventListener("input", () => {
+  S.vol = +$("vol").value / 100;
+  setVolUi();
+  try{ localStorage.setItem("wwbotaVol", String(S.vol)); }catch(e){}
+});
+$("vol").addEventListener("change", () => { if(S.vol > 0) beep(true); });   // proefalarm bij loslaten
+
 function updateAlarmChip(){
   const c = $("chipAlarm");
   c.textContent = "alarm: " + (S.alarm ? "aan" : "uit");
@@ -689,6 +736,8 @@ loadCfg();
 loadBands();
 buildBands();
 try{ S.alarm = localStorage.getItem("wwbotaAlarm") !== "0"; }catch(e){}
+try{ const v = parseFloat(localStorage.getItem("wwbotaVol")); if(v >= 0 && v <= 1) S.vol = v; }catch(e){}
+setVolUi();
 $("btnAlarm").textContent = S.alarm ? "Alarm uitzetten" : "Alarm aanzetten";
 updateAlarmChip();
 setAuto(true);
