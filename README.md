@@ -54,7 +54,7 @@ BRICC can change the radio frequency and, optionally, the operating mode. It doe
 ## Start screen
 
 1. Enter the 4-digit access code. Type it on the keyboard, or tap the lock on a phone or tablet to open the number pad. A wrong code resets the lock.
-2. The lock turns over and shows the BRICC logo.
+2. The lock turns over and shows the BRICC logo (code 9999 brings the user to the simlator page of the program).
 3. Click **Yaesu** or **ICOM**. The radio page opens in the same browser window.
 
 - The browser's back button returns you to the brand choice.
