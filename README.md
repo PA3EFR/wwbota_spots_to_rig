@@ -13,7 +13,7 @@ BRICC is a single web page that retrieves active WWBOTA bunker spots, shows them
 - Repeated bunkers are marked orange
 - Double-click a callsign to look it up on QRZ.com
 - Adjustable alarm volume
-- **RTH** button: return the radio to your home frequency with one click (set under Settings)
+- **RTH** button: return the radio to your home frequency and mode with one click (both set under Settings)
 - When a spot needs both a new band and a new mode, the mode is now set first and the frequency second
 
 ## Requirements
@@ -97,7 +97,7 @@ On the Yaesu page, the tooltips on callsigns and bunker numbers are currently in
 
 | Element | Meaning |
 |---|---|
-| RTH button | Orange button left of the frequency display. Sets the radio to the RTH QRG (see [RTH: Return To Home](#rth-return-to-home)). |
+| RTH button | Orange button left of the frequency display. Sets the radio to the RTH mode and RTH QRG (see [RTH: Return To Home](#rth-return-to-home)). |
 | Frequency | Current radio frequency in kHz. `14200.0 kHz` is 14.200 MHz. |
 | Radio status | Not connected, connected, or port open but the radio does not respond. |
 | Spots | Number of spots currently loaded. |
@@ -127,9 +127,10 @@ Click **Done: resume auto-tune** to continue. This button is only available whil
 
 ### RTH: Return To Home
 
-The orange **RTH** button, left of the frequency display, sends the radio back to your home frequency, the **RTH QRG** from the settings (default 7000 kHz). It is the same size as the Spots chip.
+The orange **RTH** button, left of the frequency display, sends the radio back to your home frequency, the **RTH QRG** from the settings (default 7000 kHz), in the **RTH mode** from the settings (default LSB). It is the same size as the Spots chip.
 
-- Only the frequency changes; the mode stays as it is.
+- The mode is set first and the frequency second.
+- The mode is always set, whether or not **Also set the mode on the radio** is enabled.
 - It works at any time, also while auto-tune is paused or switched off.
 - Nothing happens if the radio is not connected or is transmitting; the log tells you why.
 - Auto-tune stays as it is. If it is on and not paused, a new eligible spot can move the radio away from the RTH QRG again. Use **I’m calling now: pause auto-tune** first if you want to stay there.
@@ -189,6 +190,7 @@ The buttons under **Auto-tune on:** select the bands for automatic tuning. Yello
 | Ignore QRT spots | Do not auto-tune to stopped activations. On by default. |
 | Table only with spots on the enabled bands | Limits the table to the selected bands. Off by default. |
 | Also set the mode on the radio | Changes the radio mode when tuning. Off by default. |
+| RTH mode | The mode the **RTH** button sets: LSB (default), USB, AM, CW, FM or DATA-USB. On Icom, DATA-USB is USB with data mode. |
 | RTH QRG (kHz) | The frequency the **RTH** button tunes to, in kHz. Default 7000. Allowed range 0–52000 kHz (0–52 MHz), decimals such as `7074.5` are accepted. An empty or out-of-range value is corrected to 7000 or to the nearest limit. |
 
 ### Serial settings
@@ -218,7 +220,7 @@ With **Also set the mode on the radio** enabled:
 
 With the option disabled, only the frequency changes.
 
-When the option is enabled, BRICC sends the **mode first and the frequency second**. This also applies when the spot is on a different band than the one the radio is on. The **RTH** button never changes the mode.
+When the option is enabled, BRICC sends the **mode first and the frequency second**. This also applies when the spot is on a different band than the one the radio is on. The **RTH** button is separate: it always sets the **RTH mode**, whatever this option says.
 
 ## Spot table
 
