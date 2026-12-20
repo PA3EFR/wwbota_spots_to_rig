@@ -28,21 +28,6 @@ BRICC is a single web page that retrieves active WWBOTA bunker spots, shows them
 
 No software needs to be installed for BRICC itself. The Icom route does require RS-BA1.
 
-## Installation
-
-Place the files on your web server like this:
-
-```
-index.html
-assets/BRICC.jpg
-assets/Yaesu.jpg
-assets/ICOM.jpg
-```
-
-- File names are case-sensitive on most web servers.
-- Serve the page over HTTPS (or from `localhost`), because Web Serial requires a secure context.
-- `assets/favicon-32x32.png` is optional and only used as the home-screen icon.
-
 ## Safety
 
 Always verify the frequency, band, mode, antenna and transmit settings before transmitting.
